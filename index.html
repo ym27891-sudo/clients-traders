@@ -51,6 +51,20 @@
   .add-btn { flex: none; width: 36px; height: 36px; border: 0; border-radius: 11px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .add-btn svg { width: 16px; height: 16px; }
 
+  .price-filter { padding: 0 14px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .pf-row { display: flex; align-items: center; gap: 6px; }
+  .pf-row input { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font-family: inherit; font-size: 12.5px; color: var(--ink); background: #fbfcfd; outline: none; }
+  .pf-row input:focus { border-color: #b9c6d1; background: #fff; }
+  .pf-row .sep { color: var(--muted); font-size: 12px; flex: none; }
+  .pf-clear { flex: none; border: 0; background: #f1f4f6; color: var(--muted); border-radius: 9px; width: 30px; height: 30px; cursor: pointer; font-size: 16px; line-height: 1; }
+  .pf-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pf-chips button { border: 1px solid var(--line); background: #fff; color: var(--ink2); border-radius: 999px; padding: 5px 10px; font-size: 11.5px; cursor: pointer; }
+  .pf-chips button.active { background: var(--accent-soft); border-color: #cfdae4; color: var(--accent); font-weight: 600; }
+  .cr-price { font-size: 12px; color: var(--ink2); margin-top: 5px; }
+  .cr-price b { font-weight: 600; color: var(--accent); }
+  .dh-price { font-size: 13px; color: var(--ink2); margin-top: 6px; }
+  .dh-price b { font-weight: 600; color: var(--accent); }
+  .dh-price.dim { color: #9aa5b1; }
   .clients { flex: 1; overflow-y: auto; padding: 0 8px 10px; -webkit-overflow-scrolling: touch; }
   .client-row { width: 100%; text-align: right; background: none; border: 0; cursor: pointer; padding: 12px 12px 13px; border-bottom: 1px solid #eff2f5; border-radius: 10px; }
   .client-row:hover { background: #f8fafb; }
@@ -195,6 +209,20 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </div>
+      <div class="price-filter">
+        <div class="pf-row">
+          <input id="priceFrom" class="num" inputmode="decimal" placeholder="من (مليون)" autocomplete="off">
+          <span class="sep">—</span>
+          <input id="priceTo" class="num" inputmode="decimal" placeholder="لحد (مليون)" autocomplete="off">
+          <button class="pf-clear" id="priceClear" aria-label="مسح فلتر السعر">×</button>
+        </div>
+        <div class="pf-chips" id="pfChips">
+          <button data-from="" data-to="1">تحت 1</button>
+          <button data-from="1" data-to="1.5">1–1.5</button>
+          <button data-from="1.5" data-to="2">1.5–2</button>
+          <button data-from="2" data-to="2.5">2–2.5</button>
+        </div>
+      </div>
       <div class="clients" id="clients"></div>
       <div class="list-foot" id="listFoot"></div>
     </aside>
@@ -221,6 +249,7 @@ const LS_KEY = "clients-traders-v1";
 let state = { clients: [] };
 let selectedId = null;
 let query = "";
+let priceFrom = null, priceTo = null;
 let dirty = false;
 let saveTimer = null;
 let lastLoaded = 0;
@@ -233,6 +262,24 @@ const backIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const isReady = c => (c.reqs || []).some(r => r.done);
+
+function parsePrice(v) {
+  if (v == null) return null;
+  let t = String(v).trim()
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[،,\s]/g, "")
+    .replace(/مليون|جنيه|ج\.م|م/gi, "");
+  if (!t) return null;
+  const n = Number(t);
+  if (!isFinite(n) || n <= 0) return null;
+  return n >= 1000 ? Math.round(n / 1e4) / 100 : n;
+}
+
+function fmtPrice(p) {
+  const v = Number(p);
+  if (!isFinite(v) || v <= 0) return "";
+  return (Math.round(v * 100) / 100).toString() + " مليون";
+}
 const availCount = c => (c.reqs || []).reduce((s, r) => s + (Number(r.count) || 0), 0);
 const getClient = id => state.clients.find(c => c.id === id);
 
@@ -365,9 +412,16 @@ function chip(c) {
 /* ---------- render ---------- */
 function visibleClients() {
   const q = query.trim();
-  if (!q) return state.clients;
-  return state.clients.filter(c =>
-    (c.name || "").includes(q) || (c.phone || "").replace(/\s/g, "").includes(q.replace(/\s/g, "")));
+  const qq = q.replace(/\s/g, "");
+  return state.clients.filter(c => {
+    if (q && !((c.name || "").includes(q) || (c.phone || "").replace(/\s/g, "").includes(qq))) return false;
+    if (priceFrom == null && priceTo == null) return true;
+    const p = Number(c.price);
+    if (!isFinite(p) || p <= 0) return false;
+    if (priceFrom != null && p < priceFrom) return false;
+    if (priceTo != null && p > priceTo) return false;
+    return true;
+  });
 }
 
 function renderList() {
@@ -379,6 +433,7 @@ function renderList() {
         <span class="chip ${isReady(c) ? "ok" : "wait"}">${isReady(c) ? "جاهز" : "مستني"}</span>
       </div>
       <div class="cr-phone num">${esc(c.phone)}</div>
+      ${c.price ? `<div class="cr-price">السعر: <b>${fmtPrice(c.price)}</b></div>` : ""}
       <div class="cr-avail ${availCount(c) ? "" : "none"}">${availCount(c) ? availCount(c) + " شقة متاحة" : "مفيش شقة متاحة لسه"}</div>
       <div class="cr-need">${esc(c.need)}</div>
     </button>`).join("") : `<div class="empty" style="margin:16px 6px"><b>مفيش عملاء</b>اضغط + لإضافة أول عميل</div>`;
@@ -391,7 +446,11 @@ function renderList() {
     }));
 
   const waiting = state.clients.filter(c => !isReady(c)).length;
-  el("listFoot").textContent = `${state.clients.length} عملاء · ${waiting} مستنيين`;
+  const shown = list.length;
+  const filtering = query.trim() || priceFrom != null || priceTo != null;
+  el("listFoot").textContent = filtering
+    ? `${shown} من ${state.clients.length} عميل`
+    : `${state.clients.length} عملاء · ${waiting} مستنيين`;
   el("summary").textContent = `${state.clients.length} عملاء · ${waiting} مستنيين · ${state.clients.length - waiting} جاهزين`;
 }
 
@@ -432,6 +491,7 @@ function renderDetail() {
       <div class="dh-main">
         <div class="dh-top"><h2>${esc(c.name)}</h2>${chip(c)}</div>
         <div class="dh-phone">${phoneIcon}<a href="tel:${esc((c.phone || "").replace(/\s/g, ""))}" class="num">${esc(c.phone)}</a></div>
+        ${c.price ? `<div class="dh-price">السعر اللي قايله: <b>${fmtPrice(c.price)}</b></div>` : `<div class="dh-price dim">مفيش سعر متسجل</div>`}
         <button class="dh-edit" id="editClientBtn">تعديل بيانات العميل</button>
       </div>
       <div class="dh-avail">
@@ -486,6 +546,7 @@ function openClientSheet(c) {
     <div class="field"><label>الاسم</label><input id="fName" value="${esc(c ? c.name : "")}" autocomplete="off"></div>
     <div class="field"><label>الموبايل</label><input id="fPhone" class="num" value="${esc(c ? c.phone : "")}" inputmode="tel" autocomplete="off"></div>
     <div class="field"><label>المطلوب</label><input id="fNeed" value="${esc(c ? c.need : "")}" autocomplete="off" placeholder="شقة 3 غرف، 140–160 م، حدائق أكتوبر"></div>
+    <div class="field"><label>السعر اللي قايله للعميل (بالمليون)</label><input id="fPrice" class="num" value="${c && c.price ? c.price : ""}" inputmode="decimal" autocomplete="off" placeholder="1.5 أو 1500000"></div>
     <div class="sheet-actions">
       <button class="btn ghost" id="cancelBtn">إلغاء</button>
       <button class="btn primary" id="saveBtn">حفظ</button>
@@ -499,15 +560,16 @@ function openClientSheet(c) {
     const name = el("fName").value.trim();
     const phone = el("fPhone").value.trim();
     const need = el("fNeed").value.trim();
+    const price = parsePrice(el("fPrice").value);
     if (!name) { toast("اكتب اسم العميل"); return; }
     if (isNew) {
-      const nc = { id: uid(), name, phone, need, reqs: [] };
+      const nc = { id: uid(), name, phone, need, price, reqs: [] };
       state.clients.unshift(nc);
       selectedId = nc.id;
     } else {
       const cur = getClient(clientId);
       if (!cur) { toast("العميل ده اتغير من جهاز تاني. اقفل وافتحه تاني."); return; }
-      cur.name = name; cur.phone = phone; cur.need = need;
+      cur.name = name; cur.phone = phone; cur.need = need; cur.price = price;
     }
     closeSheet(); renderList(); renderDetail(); scheduleSave();
     el("app").classList.add("detail");
@@ -584,6 +646,29 @@ function openReqSheet(c, index) {
 /* ---------- events ---------- */
 el("addClientBtn").addEventListener("click", () => openClientSheet(null));
 el("searchInput").addEventListener("input", e => { query = e.target.value; renderList(); });
+
+function applyPriceFilter() {
+  priceFrom = parsePrice(el("priceFrom").value);
+  priceTo = parsePrice(el("priceTo").value);
+  el("pfChips").querySelectorAll("button").forEach(b => {
+    const bf = b.dataset.from === "" ? null : parsePrice(b.dataset.from);
+    const bt = b.dataset.to === "" ? null : parsePrice(b.dataset.to);
+    b.classList.toggle("active", bf === priceFrom && bt === priceTo && (bf != null || bt != null));
+  });
+  renderList();
+}
+el("priceFrom").addEventListener("input", applyPriceFilter);
+el("priceTo").addEventListener("input", applyPriceFilter);
+el("priceClear").addEventListener("click", () => {
+  el("priceFrom").value = ""; el("priceTo").value = ""; applyPriceFilter();
+});
+el("pfChips").addEventListener("click", e => {
+  const b = e.target.closest("button[data-from]");
+  if (!b) return;
+  el("priceFrom").value = b.dataset.from;
+  el("priceTo").value = b.dataset.to;
+  applyPriceFilter();
+});
 el("sheetWrap").addEventListener("click", e => { if (e.target === el("sheetWrap")) closeSheet(); });
 el("retrySave").addEventListener("click", () => { dirty = true; saveRemote(); });
 
