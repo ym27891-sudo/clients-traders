@@ -436,7 +436,7 @@ function renderList() {
       ${c.price ? `<div class="cr-price">السعر: <b>${fmtPrice(c.price)}</b></div>` : ""}
       <div class="cr-avail ${availCount(c) ? "" : "none"}">${availCount(c) ? availCount(c) + " شقة متاحة" : "مفيش شقة متاحة لسه"}</div>
       <div class="cr-need">${esc(c.need)}</div>
-    </button>`).join("") : `<div class="empty" style="margin:16px 6px"><b>مفيش عملاء</b>اضغط + لإضافة أول عميل</div>`;
+    </button>`).join("") : `<div class="empty" style="margin:16px 6px"><b>${(query.trim() || priceFrom != null || priceTo != null) ? "مفيش عملاء بالفلتر ده" : "مفيش عملاء"}</b>${(query.trim() || priceFrom != null || priceTo != null) ? "جرّب رينج تاني أو امسح الفلتر" : "اضغط + لإضافة أول عميل"}</div>`;
 
   el("clients").querySelectorAll(".client-row").forEach(b =>
     b.addEventListener("click", () => {
