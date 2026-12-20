@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>العملاء والتجار</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="العملاء والتجار">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23eef2f6'/><text x='16' y='22' font-size='18' text-anchor='middle' fill='%232b4a63' font-family='sans-serif'>ع</text></svg>">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -60,6 +65,12 @@
   .pf-chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .pf-chips button { border: 1px solid var(--line); background: #fff; color: var(--ink2); border-radius: 999px; padding: 5px 10px; font-size: 11.5px; cursor: pointer; }
   .pf-chips button.active { background: var(--accent-soft); border-color: #cfdae4; color: var(--accent); font-weight: 600; }
+  .outcomes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+  .outcomes button { border: 1px solid var(--line); background: #fff; color: var(--ink2); border-radius: 999px; padding: 6px 11px; font-size: 12px; cursor: pointer; }
+  .outcomes button.active { background: var(--accent-soft); border-color: #cfdae4; color: var(--accent); font-weight: 600; }
+  .dh-note { font-size: 12.5px; color: var(--ink2); margin-top: 8px; line-height: 1.55; background: #f7f9fb; border-radius: 10px; padding: 8px 10px; }
+  .dh-note b { font-weight: 600; color: var(--muted); }
+  .install-btn { border: 1px solid var(--line); background: #fff; color: var(--accent); border-radius: 10px; padding: 7px 11px; font-size: 12.5px; cursor: pointer; margin-right: 10px; }
   .cr-ago { font-size: 12px; color: var(--muted); margin-top: 5px; }
   .cr-ago.cold { color: #a4453c; font-weight: 600; }
   .dh-contact { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
@@ -202,7 +213,10 @@
         <p class="save-state" id="saveState">جاهز</p>
       </div>
     </div>
-    <div class="summary" id="summary"></div>
+    <div style="display:flex;align-items:center">
+      <button class="install-btn" id="installBtn" hidden>ثبّت الأبليكشن</button>
+      <div class="summary" id="summary"></div>
+    </div>
   </header>
 
   <div class="body">
@@ -301,6 +315,27 @@ function agoText(d) {
 
 const isCold = c => { const d = daysSince(c.lastContact); return d == null || d >= COLD_DAYS; };
 
+const OUTCOMES = [
+  { key: "none", label: "لسه ما جبتلوش حاجة", tail: " ولسه ما جبتلوش حاجة" },
+  { key: "shown", label: "جبتله شقق والدنيا ما ظبطتش", tail: " من آخر مرة، جبتله شقق والدنيا ما ظبطتش" },
+  { key: "looking", label: "لسه بيشوف", tail: "، لسه بيشوف" },
+  { key: "done", label: "خلصنا مع بعض", tail: "، خلصنا مع بعض" }
+];
+
+function contactLine(c) {
+  const d = daysSince(c.lastContact);
+  let ago;
+  if (d == null) ago = "مفيش تاريخ تواصل مسجل";
+  else if (d === 0) ago = "اتكلمت النهاردة";
+  else if (d === 1) ago = "امبارح";
+  else if (d === 2) ago = "بقالك يومين";
+  else if (d <= 10) ago = `بقالك ${d} أيام`;
+  else ago = `بقالك ${d} يوم`;
+  const o = OUTCOMES.find(x => x.key === c.outcome);
+  const text = o ? ago + o.tail : ago + "، لسه ما حددتش";
+  return { text, cold: d == null || d >= COLD_DAYS };
+}
+
 function parsePrice(v) {
   if (v == null) return null;
   let t = String(v).trim()
@@ -369,7 +404,7 @@ async function loadRemote() {
   } catch (e) {
     const local = localStorage.getItem(LS_KEY);
     if (local) { try { state = normalize(JSON.parse(local)); } catch (_) {} }
-    setSaveState("مش متصل — التعديلات على الجهاز بس");
+    setSaveState("مش متصل — دي آخر نسخة محفوظة على الجهاز");
     return false;
   }
 }
@@ -473,7 +508,7 @@ function renderList() {
       </div>
       <div class="cr-phone num">${esc(c.phone)}</div>
       ${c.price ? `<div class="cr-price">السعر: <b>${fmtPrice(c.price)}</b></div>` : ""}
-      ${(() => { const d = daysSince(c.lastContact); return `<div class="cr-ago ${(d == null || d >= COLD_DAYS) ? "cold" : ""}">${agoText(d)}</div>`; })()}
+      ${(() => { const l = contactLine(c); return `<div class="cr-ago ${l.cold ? "cold" : ""}">${l.text}</div>`; })()}
       <div class="cr-avail ${availCount(c) ? "" : "none"}">${(c.reqs || []).length ? (availCount(c) ? availCount(c) + " شقة متاحة" : "مفيش شقة متاحة") : "مفيش طلب متسجل"}</div>
       <div class="cr-need">${esc(c.need)}</div>
     </button>`).join("") : `<div class="empty" style="margin:16px 6px"><b>${(query.trim() || priceFrom != null || priceTo != null) ? "مفيش عملاء بالفلتر ده" : "مفيش عملاء"}</b>${(query.trim() || priceFrom != null || priceTo != null) ? "جرّب رينج تاني أو امسح الفلتر" : "اضغط + لإضافة أول عميل"}</div>`;
@@ -533,7 +568,11 @@ function renderDetail() {
         <div class="dh-top"><h2>${esc(c.name)}</h2>${chip(c)}</div>
         <div class="dh-phone">${phoneIcon}<a href="tel:${esc((c.phone || "").replace(/\s/g, ""))}" class="num">${esc(c.phone)}</a></div>
         ${c.price ? `<div class="dh-price">السعر اللي قايله: <b>${fmtPrice(c.price)}</b></div>` : `<div class="dh-price dim">مفيش سعر متسجل</div>`}
-        ${(() => { const d = daysSince(c.lastContact); return `<div class="dh-contact"><span class="ago ${(d == null || d >= COLD_DAYS) ? "cold" : ""}">${agoText(d)}</span><button class="stamp-btn" id="stampBtn">اتواصلت النهاردة</button></div>`; })()}
+        ${(() => { const l = contactLine(c); return `<div class="dh-contact"><span class="ago ${l.cold ? "cold" : ""}">${l.text}</span><button class="stamp-btn" id="stampBtn">اتواصلت النهاردة</button></div>`; })()}
+        <div class="outcomes" id="outcomes">
+          ${OUTCOMES.map(o => `<button data-o="${o.key}" class="${c.outcome === o.key ? "active" : ""}">${o.label}</button>`).join("")}
+        </div>
+        ${c.note ? `<div class="dh-note"><b>ملاحظة:</b> ${esc(c.note)}</div>` : ""}
         <button class="dh-edit" id="editClientBtn">تعديل بيانات العميل</button>
       </div>
       <div class="dh-avail">
@@ -566,6 +605,14 @@ function renderDetail() {
     renderList(); renderDetail(); scheduleSave();
     toast("اتسجل إنك كلمته النهاردة");
   });
+  el("outcomes").querySelectorAll("button[data-o]").forEach(b => {
+    b.addEventListener("click", () => {
+      const cur = getClient(c.id);
+      if (!cur) { toast("العميل ده اتغير. اقفل وافتحه تاني."); return; }
+      cur.outcome = cur.outcome === b.dataset.o ? null : b.dataset.o;
+      renderList(); renderDetail(); scheduleSave();
+    });
+  });
   el("editClientBtn").addEventListener("click", () => openClientSheet(c));
   el("addReqBtn").addEventListener("click", () => openReqSheet(c, null));
 
@@ -597,6 +644,7 @@ function openClientSheet(c) {
     <div class="field"><label>الموبايل</label><input id="fPhone" class="num" value="${esc(c ? c.phone : "")}" inputmode="tel" autocomplete="off"></div>
     <div class="field"><label>المطلوب</label><input id="fNeed" value="${esc(c ? c.need : "")}" autocomplete="off" placeholder="شقة 3 غرف، 140–160 م، حدائق أكتوبر"></div>
     <div class="field"><label>السعر اللي قايله للعميل (بالمليون)</label><input id="fPrice" class="num" value="${c && c.price ? c.price : ""}" inputmode="decimal" autocomplete="off" placeholder="1.5 أو 1500000"></div>
+    <div class="field"><label>ملاحظة — اللي حصل معاه</label><textarea id="fNote" placeholder="مثال: شاف شقتين في أكتوبر ومحتاج يستشير مراته">${esc(c ? c.note : "")}</textarea></div>
     <div class="sheet-actions">
       <button class="btn ghost" id="cancelBtn">إلغاء</button>
       <button class="btn primary" id="saveBtn">حفظ</button>
@@ -611,16 +659,17 @@ function openClientSheet(c) {
     const phone = el("fPhone").value.trim();
     const need = el("fNeed").value.trim();
     const price = parsePrice(el("fPrice").value);
+    const note = el("fNote").value.trim();
     if (!name) { toast("اكتب اسم العميل"); return; }
     if (isNew) {
       const today = todayStr();
-      const nc = { id: uid(), name, phone, need, price, addedAt: today, lastContact: today, reqs: [] };
+      const nc = { id: uid(), name, phone, need, price, note, addedAt: today, lastContact: today, reqs: [] };
       state.clients.unshift(nc);
       selectedId = nc.id;
     } else {
       const cur = getClient(clientId);
       if (!cur) { toast("العميل ده اتغير من جهاز تاني. اقفل وافتحه تاني."); return; }
-      cur.name = name; cur.phone = phone; cur.need = need; cur.price = price;
+      cur.name = name; cur.phone = phone; cur.need = need; cur.price = price; cur.note = note;
     }
     closeSheet(); renderList(); renderDetail(); scheduleSave();
     el("app").classList.add("detail");
@@ -741,6 +790,36 @@ async function refreshIfClean() {
 }
 window.addEventListener("focus", refreshIfClean);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfClean(); });
+
+/* ---------- install (PWA) ---------- */
+let deferredPrompt = null;
+const isStandalone = () => (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+function refreshInstall() { el("installBtn").hidden = isStandalone(); }
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; refreshInstall(); });
+window.addEventListener("appinstalled", () => { deferredPrompt = null; refreshInstall(); });
+el("installBtn").addEventListener("click", async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    try { await deferredPrompt.userChoice; } catch (_) {}
+    deferredPrompt = null; refreshInstall();
+    return;
+  }
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  el("sheet").innerHTML = `
+    <h3>تثبيت الأبليكشن</h3>
+    <p style="font-size:13.5px;line-height:1.9;color:#3f4b59;margin:0 0 16px">
+      ${ios
+        ? "من سفاري: دوس على زرار المشاركة (المربع اللي فيه سهم لفوق)، وانزل لـ«إضافة إلى الشاشة الرئيسية»، وبعدين «إضافة»."
+        : "من كروم: دوس على النقط التلاتة فوق على اليمين، وبعدين «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»."}
+    </p>
+    <div class="sheet-actions"><button class="btn primary" id="cancelBtn">تمام</button></div>`;
+  el("sheetWrap").classList.add("open");
+  el("cancelBtn").addEventListener("click", closeSheet);
+});
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+refreshInstall();
 
 /* ---------- boot ---------- */
 (async function boot() {
