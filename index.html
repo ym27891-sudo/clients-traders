@@ -236,6 +236,39 @@ const isReady = c => (c.reqs || []).some(r => r.done);
 const availCount = c => (c.reqs || []).reduce((s, r) => s + (Number(r.count) || 0), 0);
 const getClient = id => state.clients.find(c => c.id === id);
 
+/* whatever the database hands back, the app always works with arrays */
+function normalize(data) {
+  const out = { clients: [] };
+  let raw = data && data.clients;
+  if (Array.isArray(raw)) out.clients = raw.slice();
+  else if (raw && typeof raw === "object") out.clients = Object.values(raw);
+  out.clients = out.clients.filter(c => c && typeof c === "object" && c.id);
+  out.clients.forEach(c => {
+    let reqs = c.reqs;
+    if (Array.isArray(reqs)) reqs = reqs.slice();
+    else if (reqs && typeof reqs === "object") reqs = Object.values(reqs);
+    else reqs = [];
+    c.reqs = reqs.filter(r => r && typeof r === "object");
+    c.reqs.forEach(r => {
+      if (!r.id) r.id = uid();
+      r.count = Number(r.count) || 0;
+      r.done = !!r.done;
+    });
+  });
+  return out;
+}
+
+function safeSave(fn) {
+  return function (...args) {
+    try { return fn.apply(this, args); }
+    catch (e) {
+      toast("حصل خطأ ومحصلش حفظ. جرّب تاني.");
+      setSaveState("الحفظ فشل");
+      showErr(true);
+    }
+  };
+}
+
 /* ---------- storage ---------- */
 function setSaveState(t) { el("saveState").textContent = t; }
 
@@ -244,14 +277,13 @@ async function loadRemote() {
     const res = await fetch(DB_URL, { cache: "no-store" });
     if (!res.ok) throw new Error("read " + res.status);
     const j = await res.json();
-    state = j && Array.isArray(j.clients) ? j : { clients: [] };
-    if (!Array.isArray(state.clients)) state.clients = [];
+    state = normalize(j);
     localStorage.setItem(LS_KEY, JSON.stringify(state));
     lastLoaded = Date.now();
     return true;
   } catch (e) {
     const local = localStorage.getItem(LS_KEY);
-    if (local) { try { state = JSON.parse(local); } catch (_) {} }
+    if (local) { try { state = normalize(JSON.parse(local)); } catch (_) {} }
     setSaveState("مش متصل — التعديلات على الجهاز بس");
     return false;
   }
@@ -263,7 +295,7 @@ async function fetchServerState() {
   const res = await fetch(DB_URL, { cache: "no-store" });
   if (!res.ok) throw new Error("read " + res.status);
   const j = await res.json();
-  return j && Array.isArray(j.clients) ? j : { clients: [] };
+  return normalize(j);
 }
 
 function mergeServer(server) {
@@ -424,7 +456,10 @@ function renderDetail() {
   el("pane").querySelectorAll(".tick").forEach(b => {
     b.addEventListener("click", ev => {
       ev.stopPropagation();
-      const r = c.reqs[+b.dataset.i];
+      const cur = getClient(selectedId);
+      if (!cur || !Array.isArray(cur.reqs)) return;
+      const r = cur.reqs[+b.dataset.i];
+      if (!r) return;
       r.done = !r.done;
       renderList(); renderDetail(); scheduleSave();
     });
@@ -454,7 +489,7 @@ function openClientSheet(c) {
   setTimeout(() => el("fName").focus(), 60);
 
   el("cancelBtn").addEventListener("click", closeSheet);
-  el("saveBtn").addEventListener("click", () => {
+  el("saveBtn").addEventListener("click", safeSave(() => {
     const name = el("fName").value.trim();
     const phone = el("fPhone").value.trim();
     const need = el("fNeed").value.trim();
@@ -470,7 +505,7 @@ function openClientSheet(c) {
     }
     closeSheet(); renderList(); renderDetail(); scheduleSave();
     el("app").classList.add("detail");
-  });
+  }));
   if (!isNew) el("delBtn").addEventListener("click", () => {
     const cur = getClient(clientId);
     if (!cur) { toast("العميل ده اتغير من جهاز تاني."); return; }
@@ -506,7 +541,7 @@ function openReqSheet(c, index) {
   setTimeout(() => el("rMerchant").focus(), 60);
 
   el("cancelBtn").addEventListener("click", closeSheet);
-  el("saveBtn").addEventListener("click", () => {
+  el("saveBtn").addEventListener("click", safeSave(() => {
     const merchant = el("rMerchant").value.trim();
     if (!merchant) { toast("اكتب اسم التاجر"); return; }
     const val = {
@@ -521,6 +556,7 @@ function openReqSheet(c, index) {
     };
     const cur = getClient(clientId);
     if (!cur) { toast("العميل ده اتغير من جهاز تاني. اقفل وافتحه تاني."); return; }
+    if (!Array.isArray(cur.reqs)) cur.reqs = [];
     if (isNew) cur.reqs.push({ id: uid(), ...val });
     else {
       const rr = cur.reqs.find(x => x.id === reqId);
@@ -528,7 +564,7 @@ function openReqSheet(c, index) {
       Object.assign(rr, val);
     }
     closeSheet(); renderList(); renderDetail(); scheduleSave();
-  });
+  }));
   if (!isNew) el("delBtn").addEventListener("click", () => {
     if (!confirm("تحذف التاجر ده من العميل؟")) return;
     const cur = getClient(clientId);
