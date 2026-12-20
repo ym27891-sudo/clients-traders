@@ -214,6 +214,28 @@
     .tbtn { padding: 9px 11px; }
     .brief { padding-top: 14px; }
   }
+
+  /* ---------- assistant ---------- */
+  .assist { padding: 18px 20px 40px; }
+  .assist .asec { margin-bottom: 26px; }
+  .assist h3 { font-size: var(--fs-md); font-weight: 700; margin: 0 0 4px; }
+  .assist .adate { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 12px; }
+  .aline { font-size: var(--fs-md); line-height: 1.8; color: var(--ink); padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .aline:last-child { border-bottom: 0; }
+  .amsg { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; margin-bottom: 9px; }
+  .amsg .who { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+  .amsg .txt { font-size: var(--fs-md); line-height: 1.75; color: var(--ink2); margin-top: 6px; white-space: pre-wrap; }
+  .amsg .copy { margin-top: 10px; border: 1px solid var(--line); background: transparent; color: var(--accent); border-radius: 9px; padding: 7px 11px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+  .amsg.mine { background: var(--accent-soft); border-color: var(--accent-soft); }
+  .amsg .when { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .amsg .state { font-size: var(--fs-sm); color: var(--muted); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .amsg .state.wait { color: var(--ink2); }
+  .amsg .ans { margin-top: 8px; font-size: var(--fs-md); line-height: 1.75; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; white-space: pre-wrap; }
+  .abox { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; }
+  .abox textarea { width: 100%; border: 0; outline: none; font-family: inherit; font-size: var(--fs-md); line-height: 1.7; color: var(--ink); resize: vertical; min-height: 84px; background: transparent; }
+  .abox .send { margin-top: 10px; width: 100%; border: 0; border-radius: 12px; background: var(--accent); color: #fff; padding: 13px; font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
+  .abox .send:disabled { background: #c3ccd4; }
+  .ahint { font-size: 11.5px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
 </style>
 </head>
 <body>
@@ -228,6 +250,7 @@
     </div>
     <div class="topacts">
       <button class="tbtn" id="listBtn">القائمة</button>
+      <button class="tbtn accent" id="assistantBtn">المساعد</button>
       <button class="tbtn accent" id="aptBtn">الشقق</button>
       <button class="tbtn" id="addClientBtn">+ عميل</button>
       <button class="tbtn" id="installBtn" hidden>ثبّت</button>
@@ -269,6 +292,19 @@
     <div id="toolsMob"></div>
     <div class="qlist" id="qlistMob"></div>
     <div class="qfoot" id="qfootMob"></div>
+  </div>
+</div>
+
+<div class="screen" id="assistScreen">
+  <div class="scr-bar">
+    <button class="back" id="assistBack">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      رجوع
+    </button>
+    <h2>المساعد</h2>
+  </div>
+  <div class="apt-scroll">
+    <div class="assist" id="assistBody"></div>
   </div>
 </div>
 
@@ -584,7 +620,10 @@ async function saveRemote() {
     let server = null;
     try { server = normalize(await dbGet(DB_URL)); } catch (_) {}
     if (server) mergeServer(server);
-    await dbPut(DB_URL, state);
+    /* write only the two lists this tool owns. the brief and the assistant messages live in
+       the same app node, so a save must never replace the whole node and wipe them. */
+    await dbPut(DB_BASE + "/clients.json", state.clients);
+    await dbPut(DB_BASE + "/apartments.json", state.apartments);
     localStorage.setItem(LS_KEY, JSON.stringify(state));
     setSaveState("محفوظ");
     dirty = false;
@@ -1184,6 +1223,136 @@ function openAptSheet(id) {
     closeSheet(); renderApartments(); renderAll(); scheduleSave();
   });
 }
+/* ---------- assistant: the brief in full, ready messages, and his message box ---------- */
+const ASSIST_BASE = DB_BASE + "/assistant";
+const ASSIST_URL = ASSIST_BASE + ".json";
+let assistant = [];
+let assistSending = false;
+
+async function fetchAssistant() {
+  try {
+    const j = await dbGet(ASSIST_URL);
+    assistant = listOf(j).map(m => ({
+      id: m.id || "",
+      text: String(m.text || ""),
+      at: m.at || "",
+      status: m.status || "unread",
+      answer: m.answer ? String(m.answer) : "",
+      answeredAt: m.answeredAt || ""
+    })).filter(m => m.text);
+    assistant.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  } catch (_) { assistant = []; }
+}
+
+function arDate(d) {
+  try { return d.toLocaleDateString("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long" }); }
+  catch (_) { return d.toLocaleDateString(); }
+}
+function arTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  try { return d.toLocaleTimeString("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" }); }
+  catch (_) { return ""; }
+}
+function whenText(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const t = arTime(iso);
+  if (todayStr() === d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")) return "النهاردة " + t;
+  return arDate(d) + " · " + t;
+}
+
+function renderAssistant() {
+  const box = el("assistBody");
+  if (!box) return;
+
+  /* 1. the brief, in full, with its date */
+  let briefHtml;
+  if (briefNode && briefNode.lines.length) {
+    briefHtml = briefNode.lines.map(l => `<div class="aline">${esc(l.text)}</div>`).join("");
+  } else {
+    const items = buildBrief();
+    briefHtml = `<div class="ahint" style="margin:0 0 10px">مفيش بريف مكتوب النهاردة — دي قراءة سريعة من بياناتك</div>` +
+      (items.length
+        ? items.map(it => `<div class="aline">${esc(it.text)}</div>`).join("")
+        : `<div class="aline">مفيش حاجة مستعجلة النهاردة</div>`);
+  }
+
+  /* 2. a ready message per client, to copy */
+  const ready = briefNode
+    ? Object.keys(briefNode.messages).map(id => ({ c: getClient(id), text: briefNode.messages[id] })).filter(x => x.c && x.text)
+    : [];
+  const readyHtml = ready.length
+    ? ready.map(r => `<div class="amsg"><div class="who">${esc(r.c.name)}</div><div class="txt">${esc(r.text)}</div>
+        <button class="copy" data-copy="${esc(r.text)}">انسخ الرسالة</button></div>`).join("")
+    : `<div class="ahint">مفيش رسايل جاهزة النهاردة</div>`;
+
+  /* 3. his messages, newest first */
+  const mineHtml = assistant.length
+    ? assistant.map(m => `
+      <div class="amsg mine">
+        <div class="txt">${esc(m.text)}</div>
+        <div class="when">${esc(whenText(m.at))}</div>
+        ${m.answer
+          ? `<div class="ans">${esc(m.answer)}</div><div class="when">${esc(whenText(m.answeredAt || ""))}</div>`
+          : `<div class="state">${m.status === "read" ? "اتقرا — لسه ما وصلش رد" : "لم يُقرأ — لسه ما وصلش رد"}</div>`}
+      </div>`).join("")
+    : `<div class="ahint">مفيش رسايل لسه</div>`;
+
+  box.innerHTML = `
+    <div class="asec">
+      <h3>بريف النهاردة</h3>
+      <div class="adate">${esc(arDate(new Date()))}</div>
+      ${briefHtml}
+    </div>
+
+    <div class="asec">
+      <h3>رسايل جاهزة للعملاء</h3>
+      <div class="adate">كل رسالة جاهزة تنسخها وتبعتها بنفسك</div>
+      ${readyHtml}
+    </div>
+
+    <div class="asec">
+      <h3>كلّم المساعد</h3>
+      <div class="abox">
+        <textarea id="assistInput" placeholder="اكتب اللي عايزه هنا — أي حاجة عن الشغل، عميل، شقة، أو طلب"></textarea>
+        <button class="send" id="assistSend">ابعت</button>
+        <div class="ahint">الرد بيوصل هنا في نفس المكان. لو لسه ما وصلش، هتلاقي مكتوب إنه ما وصلش — مفيش رد بيتكتب لوحده.</div>
+      </div>
+    </div>
+
+    <div class="asec">
+      <h3>رسايلي</h3>
+      ${mineHtml}
+    </div>`;
+
+  box.querySelectorAll("button[data-copy]").forEach(b =>
+    b.addEventListener("click", () => copyText(b.dataset.copy)));
+  el("assistSend").addEventListener("click", sendAssistantMessage);
+}
+
+async function sendAssistantMessage() {
+  if (assistSending) return;
+  const ta = el("assistInput");
+  const text = (ta.value || "").trim();
+  if (!text) { toast("اكتب رسالة الأول"); return; }
+  assistSending = true;
+  const btn = el("assistSend");
+  btn.disabled = true; btn.textContent = "بيتبعت...";
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const node = { text, at: new Date().toISOString(), status: "unread" };
+  try {
+    await dbPut(ASSIST_BASE + "/" + id + ".json", node);
+    assistant.unshift({ id, ...node, answer: "", answeredAt: "" });
+    toast("وصلت — الرد هيظهر هنا");
+    renderAssistant();
+  } catch (e) {
+    toast("الرسالة ما اتبعتتش. جرّب تاني.");
+    btn.disabled = false; btn.textContent = "ابعت";
+  } finally {
+    assistSending = false;
+  }
+}
 /* ---------- events ---------- */
 el("aptBtn").addEventListener("click", () => { renderApartments(); el("aptScreen").classList.add("open"); });
 el("aptBack").addEventListener("click", () => { el("aptScreen").classList.remove("open"); renderAll(); });
@@ -1198,6 +1367,8 @@ el("aptFilters").addEventListener("click", e => {
 el("addClientBtn").addEventListener("click", () => openClientSheet(null));
 el("listAdd").addEventListener("click", () => openClientSheet(null));
 el("listBtn").addEventListener("click", openListScreen);
+el("assistantBtn").addEventListener("click", () => { renderAssistant(); el("assistScreen").classList.add("open"); });
+el("assistBack").addEventListener("click", () => { el("assistScreen").classList.remove("open"); renderAll(); });
 el("listBack").addEventListener("click", closeListScreen);
 el("prevBtn").addEventListener("click", () => moveFocus(-1));
 el("nextBtn").addEventListener("click", () => moveFocus(1));
@@ -1207,6 +1378,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     if (el("sheetWrap").classList.contains("open")) closeSheet();
     else if (el("listScreen").classList.contains("open")) closeListScreen();
+    else if (el("assistScreen").classList.contains("open")) { el("assistScreen").classList.remove("open"); renderAll(); }
     else if (el("aptScreen").classList.contains("open")) { el("aptScreen").classList.remove("open"); renderAll(); }
   }
 });
@@ -1216,6 +1388,7 @@ async function refreshIfClean() {
   if (dirty || saving || el("sheetWrap").classList.contains("open")) return;
   await loadRemote();
   briefNode = await fetchBrief();
+  await fetchAssistant();
   renderAll();
 }
 window.addEventListener("focus", refreshIfClean);
@@ -1277,6 +1450,7 @@ refreshInstall();
   bindTools("Mob");
   const ok = await loadRemote();
   briefNode = await fetchBrief();
+  await fetchAssistant();
   if (ok) setSaveState("محفوظ");
   if (!focusId && state.clients.length) {
     const q = queueClients();
