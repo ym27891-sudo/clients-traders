@@ -220,8 +220,8 @@
   .assist .asec { margin-bottom: 26px; }
   .assist h3 { font-size: var(--fs-md); font-weight: 700; margin: 0 0 4px; }
   .assist .adate { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 12px; }
-  .aline { font-size: var(--fs-md); line-height: 1.8; color: var(--ink); padding: 7px 0; border-bottom: 1px solid var(--line); }
-  .aline:last-child { border-bottom: 0; }
+  .aline { font-size: var(--fs-md); line-height: 1.65; color: var(--ink); margin: 0 0 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .aline:last-child { margin-bottom: 4px; }
   .amsg { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; margin-bottom: 9px; }
   .amsg .who { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
   .amsg .txt { font-size: var(--fs-md); line-height: 1.75; color: var(--ink2); margin-top: 6px; white-space: pre-wrap; }
@@ -703,20 +703,12 @@ function moveFocus(step) {
   const m = el("main"); if (m) m.scrollTop = 0;
 }
 
-/* ---------- the brief ---------- */
-function briefLines() {
-  if (briefNode && briefNode.lines.length) {
-    return { external: true, items: briefNode.lines.map(l => ({ text: l.text, id: l.clientId && getClient(l.clientId) ? l.clientId : null })) };
-  }
-  return { external: false, items: buildBrief().map(it => ({ text: it.text, id: it.c ? it.c.id : null })) };
-}
-
+/* ---------- النهاردة: only the short alerts the tool raises itself ---------- */
 function renderBrief() {
-  const { items } = briefLines();
+  const items = buildBrief().map(it => ({ text: it.text, id: it.c ? it.c.id : null }));
   const head = `<h3>النهاردة${items.length ? ` <span>${items.length} ${items.length === 1 ? "حاجة" : "حاجات"}</span>` : ""}</h3>`;
   const body = items.length
-    ? items.map(it => `<button class="brief-item"${it.id ? ` data-id="${it.id}"` : ""}><span class="d">·</span><span>${esc(it.text)}</span></button>`).join("") +
-      `<div class="brief-foot">مفيش حاجة مستعجلة تانية النهاردة</div>`
+    ? items.map(it => `<button class="brief-item"${it.id ? ` data-id="${it.id}"` : ""}><span class="d">·</span><span>${esc(it.text)}</span></button>`).join("")
     : `<div class="brief-empty">مفيش حاجة مستعجلة النهاردة</div>`;
   ["briefDesk", "briefMob"].forEach(id => {
     const box = el(id);
@@ -1266,38 +1258,28 @@ function renderAssistant() {
   const box = el("assistBody");
   if (!box) return;
 
-  /* 1. the brief, in full, with its date */
-  let briefHtml;
-  if (briefNode && briefNode.lines.length) {
-    briefHtml = briefNode.lines.map(l => `<div class="aline">${esc(l.text)}</div>`).join("");
-  } else {
-    const items = buildBrief();
-    briefHtml = `<div class="ahint" style="margin:0 0 10px">مفيش بريف مكتوب النهاردة — دي قراءة سريعة من بياناتك</div>` +
-      (items.length
-        ? items.map(it => `<div class="aline">${esc(it.text)}</div>`).join("")
-        : `<div class="aline">مفيش حاجة مستعجلة النهاردة</div>`);
-  }
+  /* 1. the brief, one short line each */
+  const lines = briefNode && briefNode.lines.length
+    ? briefNode.lines.map(l => l.text)
+    : buildBrief().map(it => it.text);
+  const briefHtml = lines.length
+    ? lines.map(t => `<div class="aline">${esc(t)}</div>`).join("")
+    : `<div class="aline">مفيش حاجة مستعجلة النهاردة</div>`;
 
   /* 2. a ready message per client, to copy */
   const ready = briefNode
     ? Object.keys(briefNode.messages).map(id => ({ c: getClient(id), text: briefNode.messages[id] })).filter(x => x.c && x.text)
     : [];
-  const readyHtml = ready.length
-    ? ready.map(r => `<div class="amsg"><div class="who">${esc(r.c.name)}</div><div class="txt">${esc(r.text)}</div>
-        <button class="copy" data-copy="${esc(r.text)}">انسخ الرسالة</button></div>`).join("")
-    : `<div class="ahint">مفيش رسايل جاهزة النهاردة</div>`;
 
   /* 3. his messages, newest first */
-  const mineHtml = assistant.length
-    ? assistant.map(m => `
+  const mineHtml = assistant.map(m => `
       <div class="amsg mine">
         <div class="txt">${esc(m.text)}</div>
         <div class="when">${esc(whenText(m.at))}</div>
         ${m.answer
           ? `<div class="ans">${esc(m.answer)}</div><div class="when">${esc(whenText(m.answeredAt || ""))}</div>`
           : `<div class="state">${m.status === "read" ? "اتقرا — لسه ما وصلش رد" : "لم يُقرأ — لسه ما وصلش رد"}</div>`}
-      </div>`).join("")
-    : `<div class="ahint">مفيش رسايل لسه</div>`;
+      </div>`).join("");
 
   box.innerHTML = `
     <div class="asec">
@@ -1306,25 +1288,24 @@ function renderAssistant() {
       ${briefHtml}
     </div>
 
-    <div class="asec">
+    ${ready.length ? `<div class="asec">
       <h3>رسايل جاهزة للعملاء</h3>
-      <div class="adate">كل رسالة جاهزة تنسخها وتبعتها بنفسك</div>
-      ${readyHtml}
-    </div>
+      ${ready.map(r => `<div class="amsg"><div class="who">${esc(r.c.name)}</div><div class="txt">${esc(r.text)}</div>
+        <button class="copy" data-copy="${esc(r.text)}">انسخ الرسالة</button></div>`).join("")}
+    </div>` : ""}
 
     <div class="asec">
       <h3>كلّم المساعد</h3>
       <div class="abox">
-        <textarea id="assistInput" placeholder="اكتب اللي عايزه هنا — أي حاجة عن الشغل، عميل، شقة، أو طلب"></textarea>
+        <textarea id="assistInput" placeholder="اكتب هنا"></textarea>
         <button class="send" id="assistSend">ابعت</button>
-        <div class="ahint">الرد بيوصل هنا في نفس المكان. لو لسه ما وصلش، هتلاقي مكتوب إنه ما وصلش — مفيش رد بيتكتب لوحده.</div>
       </div>
     </div>
 
-    <div class="asec">
+    ${assistant.length ? `<div class="asec">
       <h3>رسايلي</h3>
       ${mineHtml}
-    </div>`;
+    </div>` : ""}`;
 
   box.querySelectorAll("button[data-copy]").forEach(b =>
     b.addEventListener("click", () => copyText(b.dataset.copy)));
