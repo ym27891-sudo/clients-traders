@@ -1,2 +1,496 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>clients</title></head><body>placeholder</body></html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>العملاء والتجار</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23eef2f6'/><text x='16' y='22' font-size='18' text-anchor='middle' fill='%232b4a63' font-family='sans-serif'>ع</text></svg>">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: #f3f5f7; color: #1d2733;
+    font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+    -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
+  }
+  :root {
+    --bg:#f3f5f7; --surface:#fff; --ink:#1d2733; --ink2:#3f4b59; --muted:#6f7b88;
+    --line:#e6eaee; --accent:#2b4a63; --accent-soft:#eef2f6;
+    --ok:#2f6b53; --ok-soft:#e9f2ed; --wait:#55606c; --wait-soft:#eff2f4;
+  }
+  .num { direction: ltr; unicode-bidi: isolate; letter-spacing: .2px; }
+  button { font-family: inherit; }
+
+  .app { height: 100%; height: 100dvh; display: flex; flex-direction: column; }
+
+  .topbar {
+    height: 62px; flex: none; background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mark {
+    width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft);
+    color: var(--accent); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px; flex: none;
+  }
+  .brand h1 { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; }
+  .brand p { font-size: 11.5px; color: var(--muted); margin: 2px 0 0; white-space: nowrap; }
+  .topbar .summary { font-size: 12.5px; color: var(--muted); }
+  .save-state { font-size: 11.5px; color: var(--muted); }
+
+  .body { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; }
+
+  .pane-list { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .list-tools { padding: 14px 14px 10px; display: flex; gap: 8px; align-items: center; }
+  .search { flex: 1; display: flex; align-items: center; gap: 7px; background: #f4f6f8; border-radius: 11px; padding: 9px 12px; color: #8a94a0; font-size: 13px; }
+  .search input { border: 0; background: none; outline: none; width: 100%; font-family: inherit; font-size: 13px; color: var(--ink); }
+  .search input::placeholder { color: #8a94a0; }
+  .search svg { width: 14px; height: 14px; flex: none; }
+  .add-btn { flex: none; width: 36px; height: 36px; border: 0; border-radius: 11px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .add-btn svg { width: 16px; height: 16px; }
+
+  .clients { flex: 1; overflow-y: auto; padding: 0 8px 10px; -webkit-overflow-scrolling: touch; }
+  .client-row { width: 100%; text-align: right; background: none; border: 0; cursor: pointer; padding: 12px 12px 13px; border-bottom: 1px solid #eff2f5; border-radius: 10px; }
+  .client-row:hover { background: #f8fafb; }
+  .client-row.active { background: var(--accent-soft); border-bottom-color: transparent; }
+  .cr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cr-name { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+  .cr-phone { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .cr-need { font-size: 12.5px; color: var(--ink2); margin-top: 5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .list-foot { flex: none; padding: 10px 16px 14px; font-size: 11.5px; color: #8a94a0; border-top: 1px solid var(--line); }
+
+  .chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; font-weight: 500; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .chip.wait { background: var(--wait-soft); color: var(--wait); }
+
+  .pane-detail { overflow-y: auto; padding: 22px 26px 40px; }
+  .pane-detail > * { max-width: 1100px; }
+  .detail-head { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px 17px; display: flex; align-items: flex-start; gap: 26px; }
+  .dh-main { min-width: 250px; }
+  .dh-need { flex: 1; border-right: 1px solid var(--line); padding-right: 26px; }
+  .dh-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .dh-top h2 { font-size: 20px; font-weight: 600; margin: 0; }
+  .dh-phone { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13.5px; color: #41505f; }
+  .dh-phone svg { width: 13px; height: 13px; color: var(--accent); flex: none; }
+  .dh-phone a { color: inherit; text-decoration: none; }
+  .dh-edit { margin-top: 10px; background: none; border: 0; padding: 0; color: var(--muted); font-size: 12.5px; cursor: pointer; text-decoration: underline; }
+  .label { font-size: 11.5px; color: var(--muted); }
+  .need-text { font-size: 13.5px; line-height: 1.6; color: var(--ink2); margin: 4px 0 0; }
+
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 2px 10px; }
+  .section-head h3 { font-size: 14px; font-weight: 600; margin: 0; }
+  .section-head .meta { font-size: 12px; color: var(--muted); }
+
+  .req-head, .req { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,.9fr) 46px; align-items: center; gap: 10px; }
+  .req-head { padding: 0 12px 8px; font-size: 11.5px; color: var(--muted); }
+  .req { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px 12px; margin-bottom: 8px; cursor: pointer; }
+  .req:hover { border-color: #d6dee5; }
+  .req .merchant { font-size: 14px; font-weight: 600; }
+  .req .cell { font-size: 13px; color: var(--ink2); }
+  .req .cell.dim { color: #9aa5b1; }
+  .req .count-cell { font-size: 13.5px; font-weight: 600; color: var(--accent); }
+  .req .count-cell span { font-weight: 400; font-size: 12px; color: var(--muted); }
+
+  .tick { width: 27px; height: 27px; border-radius: 50%; border: 1.5px solid #cfd6dd; background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; justify-self: end; }
+  .tick svg { width: 14px; height: 14px; color: #fff; display: none; }
+  .tick.done { background: var(--ok); border-color: var(--ok); }
+  .tick.done svg { display: block; }
+
+  .mcards { display: none; }
+  .mcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .mc-main { min-width: 0; }
+  .mc-name { font-size: 14px; font-weight: 600; }
+  .mc-meta { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+  .mc-count { font-size: 12.5px; color: var(--accent); font-weight: 600; margin-top: 6px; }
+  .mc-count span { font-weight: 400; color: var(--muted); }
+  .mcard .tick { flex: none; }
+
+  .add-req { margin-top: 14px; padding: 12px; border: 1px dashed #c9d3dc; border-radius: 12px; text-align: center; font-size: 13px; color: #4a5b6d; cursor: pointer; background: none; width: 100%; }
+  .empty { background: var(--surface); border: 1px dashed #d6dee5; border-radius: 16px; padding: 40px 20px; text-align: center; color: var(--muted); font-size: 13.5px; }
+  .empty b { display: block; color: var(--ink2); font-size: 15px; margin-bottom: 6px; font-weight: 600; }
+
+  /* sheet */
+  .sheet-wrap { position: fixed; inset: 0; background: rgba(20,28,36,.35); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .sheet-wrap.open { display: flex; }
+  .sheet { background: #fff; width: 100%; max-width: 460px; border-radius: 18px 18px 0 0; padding: 18px 18px 22px; max-height: 92vh; overflow-y: auto; }
+  .sheet h3 { font-size: 16px; margin: 0 0 14px; font-weight: 600; }
+  .field { margin-bottom: 11px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .field input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: var(--ink); background: #fbfcfd; outline: none; }
+  .field input:focus { border-color: #b9c6d1; background: #fff; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sheet-actions { display: flex; gap: 8px; margin-top: 6px; }
+  .btn { flex: 1; border: 0; border-radius: 11px; padding: 12px; font-size: 14px; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { background: #f1f4f6; color: var(--ink2); }
+  .btn.danger { background: none; color: #a4453c; border: 1px solid #ecd6d3; }
+  .sheet .del { margin-top: 10px; display: flex; }
+
+  .toast { position: fixed; bottom: 18px; right: 50%; transform: translateX(50%); background: #24313d; color: #fff; font-size: 12.5px; padding: 9px 16px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
+  .toast.show { opacity: .95; }
+
+  @media (max-width: 979px) {
+    .topbar { height: 56px; padding: 0 16px; }
+    .brand h1 { font-size: 15px; }
+    .topbar .summary { display: none; }
+    .body { grid-template-columns: 1fr; }
+    .pane-list { border-left: 0; }
+    .pane-detail { display: none; padding: 14px 14px 32px; }
+    .app.detail .pane-list { display: none; }
+    .app.detail .pane-detail { display: block; }
+    .back-row { display: flex; margin-bottom: 12px; }
+    .back { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 2px; font-size: 13px; color: var(--accent); cursor: pointer; }
+    .back svg { width: 14px; height: 14px; }
+    .dh-top h2 { font-size: 19px; }
+    .detail-head { padding: 15px 16px 14px; display: block; }
+    .dh-need { border-right: 0; padding-right: 0; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 13px; }
+    .req-head, .req { display: none; }
+    .mcards { display: block; }
+    .section-head { margin: 18px 2px 9px; }
+    .sheet { border-radius: 18px 18px 0 0; }
+  }
+  @media (min-width: 980px) { .back-row { display: none; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">ع</div>
+      <div>
+        <h1>العملاء والتجار</h1>
+        <p class="save-state" id="saveState">جاهز</p>
+      </div>
+    </div>
+    <div class="summary" id="summary"></div>
+  </header>
+
+  <div class="body">
+    <aside class="pane-list">
+      <div class="list-tools">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>
+          <input id="searchInput" type="search" placeholder="ابحث باسم العميل أو الرقم" autocomplete="off">
+        </div>
+        <button class="add-btn" id="addClientBtn" aria-label="إضافة عميل">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <div class="clients" id="clients"></div>
+      <div class="list-foot" id="listFoot"></div>
+    </aside>
+
+    <main class="pane-detail" id="pane"></main>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="sheetWrap">
+  <div class="sheet" id="sheet"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- config ---------- */
+const DB_URL = "https://clients-traders-default-rtdb.europe-west1.firebasedatabase.app/apps/6w1ydulyduzvzc1yhy7i.json";
+const LS_KEY = "clients-traders-v1";
+
+/* ---------- state ---------- */
+let state = { clients: [] };
+let selectedId = null;
+let query = "";
+let dirty = false;
+let saveTimer = null;
+let lastLoaded = 0;
+
+const el = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const phoneIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 006 6L16 14l5 2v4a1 1 0 01-1 1A17 17 0 014 5a1 1 0 011-1z"/></svg>';
+const backIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const isReady = c => (c.reqs || []).some(r => r.done);
+const getClient = id => state.clients.find(c => c.id === id);
+
+/* ---------- storage ---------- */
+function setSaveState(t) { el("saveState").textContent = t; }
+
+async function loadRemote() {
+  try {
+    const res = await fetch(DB_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error("read " + res.status);
+    const j = await res.json();
+    state = j && Array.isArray(j.clients) ? j : { clients: [] };
+    if (!Array.isArray(state.clients)) state.clients = [];
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+    lastLoaded = Date.now();
+    return true;
+  } catch (e) {
+    const local = localStorage.getItem(LS_KEY);
+    if (local) { try { state = JSON.parse(local); } catch (_) {} }
+    setSaveState("مش متصل — التعديلات على الجهاز بس");
+    return false;
+  }
+}
+
+async function saveRemote() {
+  setSaveState("بيتم الحفظ...");
+  try {
+    const res = await fetch(DB_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state)
+    });
+    if (!res.ok) throw new Error("write " + res.status);
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+    setSaveState("محفوظ");
+    dirty = false;
+    return true;
+  } catch (e) {
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+    setSaveState("مش متصل — محفوظ على الجهاز");
+    toast("مش قادر أحفظ على السيرفر. التعديل محفوظ هنا، وجرب تاني.");
+    return false;
+  }
+}
+
+function scheduleSave() {
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveRemote(); }, 400);
+}
+
+/* ---------- ui helpers ---------- */
+function toast(msg) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function chip(c) {
+  return isReady(c)
+    ? '<span class="chip ok">جاهز — كلّم العميل</span>'
+    : '<span class="chip wait">مستني</span>';
+}
+
+/* ---------- render ---------- */
+function visibleClients() {
+  const q = query.trim();
+  if (!q) return state.clients;
+  return state.clients.filter(c =>
+    (c.name || "").includes(q) || (c.phone || "").replace(/\s/g, "").includes(q.replace(/\s/g, "")));
+}
+
+function renderList() {
+  const list = visibleClients();
+  el("clients").innerHTML = list.length ? list.map(c => `
+    <button class="client-row ${c.id === selectedId ? "active" : ""}" data-id="${c.id}">
+      <div class="cr-top">
+        <span class="cr-name">${esc(c.name)}</span>
+        <span class="chip ${isReady(c) ? "ok" : "wait"}">${isReady(c) ? "جاهز" : "مستني"}</span>
+      </div>
+      <div class="cr-phone num">${esc(c.phone)}</div>
+      <div class="cr-need">${esc(c.need)}</div>
+    </button>`).join("") : `<div class="empty" style="margin:16px 6px"><b>مفيش عملاء</b>اضغط + لإضافة أول عميل</div>`;
+
+  el("clients").querySelectorAll(".client-row").forEach(b =>
+    b.addEventListener("click", () => {
+      selectedId = b.dataset.id;
+      renderList(); renderDetail();
+      el("app").classList.add("detail");
+    }));
+
+  const waiting = state.clients.filter(c => !isReady(c)).length;
+  el("listFoot").textContent = `${state.clients.length} عملاء · ${waiting} مستنيين`;
+  el("summary").textContent = `${state.clients.length} عملاء · ${waiting} مستنيين · ${state.clients.length - waiting} جاهزين`;
+}
+
+function renderDetail() {
+  const c = getClient(selectedId);
+  if (!c) {
+    el("pane").innerHTML = `<div class="empty"><b>اختار عميل</b>اختار عميل من القايمة، أو ضيف عميل جديد</div>`;
+    return;
+  }
+  const reqs = c.reqs || [];
+  const total = reqs.reduce((s, r) => s + (Number(r.count) || 0), 0);
+
+  const rows = reqs.map((r, i) => `
+    <div class="req" data-i="${i}">
+      <div class="merchant">${esc(r.merchant)}</div>
+      <div class="cell">${esc(r.area)}</div>
+      <div class="cell">${r.building ? "عمارة " + esc(r.building) : "—"}</div>
+      <div class="cell ${r.floor ? "" : "dim"}">${r.floor ? "الدور " + esc(r.floor) : "مش متحدد"}</div>
+      <div class="count-cell">${Number(r.count) || 0} <span>شقة</span></div>
+      <button class="tick ${r.done ? "done" : ""}" data-i="${i}" aria-label="تم">${check}</button>
+    </div>`).join("");
+
+  const cards = reqs.map((r, i) => `
+    <div class="mcard" data-i="${i}">
+      <div class="mc-main">
+        <div class="mc-name">${esc(r.merchant)}</div>
+        <div class="mc-meta">${esc(r.area)}${r.building ? " · عمارة " + esc(r.building) : ""} · ${r.floor ? "الدور " + esc(r.floor) : "الدور مش متحدد"}</div>
+        <div class="mc-count">${Number(r.count) || 0} <span>شقق متاحة</span></div>
+      </div>
+      <button class="tick ${r.done ? "done" : ""}" data-i="${i}" aria-label="تم">${check}</button>
+    </div>`).join("");
+
+  el("pane").innerHTML = `
+    <div class="back-row"><button class="back" id="backBtn">${backIcon} رجوع للعملاء</button></div>
+    <div class="detail-head">
+      <div class="dh-main">
+        <div class="dh-top"><h2>${esc(c.name)}</h2>${chip(c)}</div>
+        <div class="dh-phone">${phoneIcon}<a href="tel:${esc((c.phone || "").replace(/\s/g, ""))}" class="num">${esc(c.phone)}</a></div>
+        <button class="dh-edit" id="editClientBtn">تعديل بيانات العميل</button>
+      </div>
+      <div class="dh-need">
+        <div class="label">المطلوب</div>
+        <p class="need-text">${esc(c.need) || "—"}</p>
+      </div>
+    </div>
+    <div class="section-head">
+      <h3>الطلبات والتجار</h3>
+      <span class="meta">${reqs.length} تجار · ${total} شقة متاحة</span>
+    </div>
+    <div class="req-head">
+      <div>التاجر</div><div>المنطقة</div><div>العمارة</div><div>الدور</div><div>شقق متاحة</div><div style="text-align:center">تم</div>
+    </div>
+    ${rows || ""}
+    <div class="mcards">${cards || ""}</div>
+    ${reqs.length ? "" : '<div class="empty" style="margin-bottom:12px"><b>مفيش تجار لسه</b>ضيف التاجر اللي جبت منه الشقق</div>'}
+    <button class="add-req" id="addReqBtn">+ إضافة تاجر للعميل</button>`;
+
+  const back = el("backBtn"); if (back) back.addEventListener("click", () => el("app").classList.remove("detail"));
+  el("editClientBtn").addEventListener("click", () => openClientSheet(c));
+  el("addReqBtn").addEventListener("click", () => openReqSheet(c, null));
+
+  el("pane").querySelectorAll(".tick").forEach(b => {
+    b.addEventListener("click", ev => {
+      ev.stopPropagation();
+      const r = c.reqs[+b.dataset.i];
+      r.done = !r.done;
+      renderList(); renderDetail(); scheduleSave();
+    });
+  });
+  el("pane").querySelectorAll(".req, .mcard").forEach(row => {
+    row.addEventListener("click", () => openReqSheet(c, +row.dataset.i));
+  });
+}
+
+/* ---------- sheets ---------- */
+function closeSheet() { el("sheetWrap").classList.remove("open"); el("sheet").innerHTML = ""; }
+
+function openClientSheet(c) {
+  const isNew = !c;
+  el("sheet").innerHTML = `
+    <h3>${isNew ? "عميل جديد" : "تعديل العميل"}</h3>
+    <div class="field"><label>الاسم</label><input id="fName" value="${esc(c ? c.name : "")}" autocomplete="off"></div>
+    <div class="field"><label>الموبايل</label><input id="fPhone" class="num" value="${esc(c ? c.phone : "")}" inputmode="tel" autocomplete="off"></div>
+    <div class="field"><label>المطلوب</label><input id="fNeed" value="${esc(c ? c.need : "")}" autocomplete="off" placeholder="شقة 3 غرف، 140–160 م، حدائق أكتوبر"></div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="cancelBtn">إلغاء</button>
+      <button class="btn primary" id="saveBtn">حفظ</button>
+    </div>
+    ${isNew ? "" : '<div class="del"><button class="btn danger" id="delBtn">حذف العميل</button></div>'}`;
+  el("sheetWrap").classList.add("open");
+  setTimeout(() => el("fName").focus(), 60);
+
+  el("cancelBtn").addEventListener("click", closeSheet);
+  el("saveBtn").addEventListener("click", () => {
+    const name = el("fName").value.trim();
+    const phone = el("fPhone").value.trim();
+    const need = el("fNeed").value.trim();
+    if (!name) { toast("اكتب اسم العميل"); return; }
+    if (isNew) {
+      const nc = { id: uid(), name, phone, need, reqs: [] };
+      state.clients.unshift(nc);
+      selectedId = nc.id;
+    } else {
+      c.name = name; c.phone = phone; c.need = need;
+    }
+    closeSheet(); renderList(); renderDetail(); scheduleSave();
+    el("app").classList.add("detail");
+  });
+  if (!isNew) el("delBtn").addEventListener("click", () => {
+    if (!confirm(`تحذف ${c.name} وكل التجار بتوعه؟`)) return;
+    state.clients = state.clients.filter(x => x.id !== c.id);
+    if (selectedId === c.id) selectedId = state.clients[0] ? state.clients[0].id : null;
+    closeSheet(); renderList(); renderDetail(); scheduleSave();
+  });
+}
+
+function openReqSheet(c, index) {
+  const r = index === null ? { merchant: "", area: "", building: "", floor: "", count: "", done: false } : c.reqs[index];
+  const isNew = index === null;
+  el("sheet").innerHTML = `
+    <h3>${isNew ? "تاجر جديد" : "تعديل التاجر"}</h3>
+    <div class="field"><label>التاجر</label><input id="rMerchant" value="${esc(r.merchant)}" autocomplete="off"></div>
+    <div class="field"><label>المنطقة</label><input id="rArea" value="${esc(r.area)}" autocomplete="off"></div>
+    <div class="row2">
+      <div class="field"><label>رقم العمارة</label><input id="rBuilding" value="${esc(r.building)}" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label>الدور (لو معروف)</label><input id="rFloor" value="${esc(r.floor)}" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <div class="field"><label>عدد الشقق المتاحة</label><input id="rCount" value="${esc(r.count)}" inputmode="numeric" autocomplete="off"></div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="cancelBtn">إلغاء</button>
+      <button class="btn primary" id="saveBtn">حفظ</button>
+    </div>
+    ${isNew ? "" : '<div class="del"><button class="btn danger" id="delBtn">حذف التاجر</button></div>'}`;
+  el("sheetWrap").classList.add("open");
+  setTimeout(() => el("rMerchant").focus(), 60);
+
+  el("cancelBtn").addEventListener("click", closeSheet);
+  el("saveBtn").addEventListener("click", () => {
+    const merchant = el("rMerchant").value.trim();
+    if (!merchant) { toast("اكتب اسم التاجر"); return; }
+    const val = {
+      merchant,
+      area: el("rArea").value.trim(),
+      building: el("rBuilding").value.trim(),
+      floor: el("rFloor").value.trim(),
+      count: Number(el("rCount").value.trim()) || 0,
+      done: r.done || false
+    };
+    if (isNew) c.reqs.push({ id: uid(), ...val });
+    else Object.assign(c.reqs[index], val);
+    closeSheet(); renderList(); renderDetail(); scheduleSave();
+  });
+  if (!isNew) el("delBtn").addEventListener("click", () => {
+    if (!confirm("تحذف التاجر ده من العميل؟")) return;
+    c.reqs.splice(index, 1);
+    closeSheet(); renderList(); renderDetail(); scheduleSave();
+  });
+}
+
+/* ---------- events ---------- */
+el("addClientBtn").addEventListener("click", () => openClientSheet(null));
+el("searchInput").addEventListener("input", e => { query = e.target.value; renderList(); });
+el("sheetWrap").addEventListener("click", e => { if (e.target === el("sheetWrap")) closeSheet(); });
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (el("sheetWrap").classList.contains("open")) closeSheet(); }
+});
+
+/* refresh from other devices */
+async function refreshIfClean() {
+  if (dirty) return;
+  await loadRemote();
+  renderList(); renderDetail();
+}
+window.addEventListener("focus", refreshIfClean);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfClean(); });
+
+/* ---------- boot ---------- */
+(async function boot() {
+  setSaveState("بيتم التحميل...");
+  const ok = await loadRemote();
+  if (ok) setSaveState("محفوظ");
+  if (!selectedId && state.clients.length) selectedId = state.clients[0].id;
+  renderList(); renderDetail();
+})();
+</script>
+</body>
+</html>
