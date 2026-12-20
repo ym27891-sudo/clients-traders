@@ -58,6 +58,8 @@
   .cr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .cr-name { font-size: 14.5px; font-weight: 600; color: var(--ink); }
   .cr-phone { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .cr-avail { font-size: 12px; font-weight: 600; color: var(--ok); margin-top: 5px; }
+  .cr-avail.none { font-weight: 400; color: #9aa5b1; }
   .cr-need { font-size: 12.5px; color: var(--ink2); margin-top: 5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .list-foot { flex: none; padding: 10px 16px 14px; font-size: 11.5px; color: #8a94a0; border-top: 1px solid var(--line); }
 
@@ -70,6 +72,11 @@
   .detail-head { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px 17px; display: flex; align-items: flex-start; gap: 26px; }
   .dh-main { min-width: 250px; }
   .dh-need { flex: 1; border-right: 1px solid var(--line); padding-right: 26px; }
+  .dh-avail { flex: none; min-width: 128px; border-right: 1px solid var(--line); padding-right: 22px; display: flex; align-items: center; gap: 10px; }
+  .dh-avail .big { font-size: 30px; font-weight: 700; line-height: 1; color: var(--ok); }
+  .dh-avail .big.zero { color: #9aa5b1; }
+  .dh-avail .lbl { font-size: 12px; color: var(--ink2); line-height: 1.45; }
+  .dh-avail .lbl em { display: block; font-style: normal; font-size: 11px; color: var(--muted); }
   .dh-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .dh-top h2 { font-size: 20px; font-weight: 600; margin: 0; }
   .dh-phone { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13.5px; color: #41505f; }
@@ -88,6 +95,8 @@
   .req { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px 12px; margin-bottom: 8px; cursor: pointer; }
   .req:hover { border-color: #d6dee5; }
   .req .merchant { font-size: 14px; font-weight: 600; }
+  .req .m-sub { font-size: 12px; color: var(--muted); margin-top: 3px; font-weight: 400; }
+  .req .m-det { font-size: 12px; color: var(--ink2); margin-top: 3px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .req .cell { font-size: 13px; color: var(--ink2); }
   .req .cell.dim { color: #9aa5b1; }
   .req .count-cell { font-size: 13.5px; font-weight: 600; color: var(--accent); }
@@ -103,6 +112,8 @@
   .mc-main { min-width: 0; }
   .mc-name { font-size: 14px; font-weight: 600; }
   .mc-meta { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+  .mc-det { font-size: 12.5px; color: var(--ink2); margin-top: 5px; line-height: 1.55; }
+  .mc-phone { font-size: 12.5px; color: var(--accent); margin-top: 4px; }
   .mc-count { font-size: 12.5px; color: var(--accent); font-weight: 600; margin-top: 6px; }
   .mc-count span { font-weight: 400; color: var(--muted); }
   .mcard .tick { flex: none; }
@@ -112,14 +123,16 @@
   .empty b { display: block; color: var(--ink2); font-size: 15px; margin-bottom: 6px; font-weight: 600; }
 
   /* sheet */
-  .sheet-wrap { position: fixed; inset: 0; background: rgba(20,28,36,.35); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .sheet-wrap { position: fixed; inset: 0; background: rgba(20,28,36,.38); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
   .sheet-wrap.open { display: flex; }
-  .sheet { background: #fff; width: 100%; max-width: 460px; border-radius: 18px 18px 0 0; padding: 18px 18px 22px; max-height: 92vh; overflow-y: auto; }
+  .sheet { background: #fff; width: 100%; max-width: 460px; border-radius: 18px; padding: 18px 18px 20px; max-height: 88vh; overflow-y: auto; box-shadow: 0 18px 48px rgba(16,24,40,.22); }
   .sheet h3 { font-size: 16px; margin: 0 0 14px; font-weight: 600; }
   .field { margin-bottom: 11px; }
   .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
   .field input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: var(--ink); background: #fbfcfd; outline: none; }
   .field input:focus { border-color: #b9c6d1; background: #fff; }
+  .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: var(--ink); background: #fbfcfd; outline: none; min-height: 72px; resize: vertical; line-height: 1.6; }
+  .field textarea:focus { border-color: #b9c6d1; background: #fff; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .sheet-actions { display: flex; gap: 8px; margin-top: 6px; }
   .btn { flex: 1; border: 0; border-radius: 11px; padding: 12px; font-size: 14px; cursor: pointer; }
@@ -145,11 +158,12 @@
     .back svg { width: 14px; height: 14px; }
     .dh-top h2 { font-size: 19px; }
     .detail-head { padding: 15px 16px 14px; display: block; }
-    .dh-need { border-right: 0; padding-right: 0; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 13px; }
+    .dh-avail { border-right: 0; padding-right: 0; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 13px; }
+    .dh-need { border-right: 0; padding-right: 0; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
     .req-head, .req { display: none; }
     .mcards { display: block; }
     .section-head { margin: 18px 2px 9px; }
-    .sheet { border-radius: 18px 18px 0 0; }
+    .sheet { max-height: 90vh; }
   }
   @media (min-width: 980px) { .back-row { display: none; } }
 </style>
@@ -212,6 +226,7 @@ const backIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const isReady = c => (c.reqs || []).some(r => r.done);
+const availCount = c => (c.reqs || []).reduce((s, r) => s + (Number(r.count) || 0), 0);
 const getClient = id => state.clients.find(c => c.id === id);
 
 /* ---------- storage ---------- */
@@ -294,6 +309,7 @@ function renderList() {
         <span class="chip ${isReady(c) ? "ok" : "wait"}">${isReady(c) ? "جاهز" : "مستني"}</span>
       </div>
       <div class="cr-phone num">${esc(c.phone)}</div>
+      <div class="cr-avail ${availCount(c) ? "" : "none"}">${availCount(c) ? availCount(c) + " شقة متاحة" : "مفيش شقة متاحة لسه"}</div>
       <div class="cr-need">${esc(c.need)}</div>
     </button>`).join("") : `<div class="empty" style="margin:16px 6px"><b>مفيش عملاء</b>اضغط + لإضافة أول عميل</div>`;
 
@@ -320,7 +336,7 @@ function renderDetail() {
 
   const rows = reqs.map((r, i) => `
     <div class="req" data-i="${i}">
-      <div class="merchant">${esc(r.merchant)}</div>
+      <div class="merchant">${esc(r.merchant)}${r.phone ? `<div class="m-sub num">${esc(r.phone)}</div>` : ""}${r.details ? `<div class="m-det">${esc(r.details)}</div>` : ""}</div>
       <div class="cell">${esc(r.area)}</div>
       <div class="cell">${r.building ? "عمارة " + esc(r.building) : "—"}</div>
       <div class="cell ${r.floor ? "" : "dim"}">${r.floor ? "الدور " + esc(r.floor) : "مش متحدد"}</div>
@@ -333,6 +349,8 @@ function renderDetail() {
       <div class="mc-main">
         <div class="mc-name">${esc(r.merchant)}</div>
         <div class="mc-meta">${esc(r.area)}${r.building ? " · عمارة " + esc(r.building) : ""} · ${r.floor ? "الدور " + esc(r.floor) : "الدور مش متحدد"}</div>
+        ${r.details ? `<div class="mc-det">${esc(r.details)}</div>` : ""}
+        ${r.phone ? `<div class="mc-phone num">${esc(r.phone)}</div>` : ""}
         <div class="mc-count">${Number(r.count) || 0} <span>شقق متاحة</span></div>
       </div>
       <button class="tick ${r.done ? "done" : ""}" data-i="${i}" aria-label="تم">${check}</button>
@@ -345,6 +363,10 @@ function renderDetail() {
         <div class="dh-top"><h2>${esc(c.name)}</h2>${chip(c)}</div>
         <div class="dh-phone">${phoneIcon}<a href="tel:${esc((c.phone || "").replace(/\s/g, ""))}" class="num">${esc(c.phone)}</a></div>
         <button class="dh-edit" id="editClientBtn">تعديل بيانات العميل</button>
+      </div>
+      <div class="dh-avail">
+        <div class="big ${total ? "" : "zero"}">${total}</div>
+        <div class="lbl">شقة متاحة${reqs.length ? `<em>من ${reqs.length} ${reqs.length === 1 ? "تاجر" : "تجار"}</em>` : "<em>لسه مفيش تجار</em>"}</div>
       </div>
       <div class="dh-need">
         <div class="label">المطلوب</div>
@@ -423,17 +445,19 @@ function openClientSheet(c) {
 }
 
 function openReqSheet(c, index) {
-  const r = index === null ? { merchant: "", area: "", building: "", floor: "", count: "", done: false } : c.reqs[index];
+  const r = index === null ? { merchant: "", phone: "", area: "", building: "", floor: "", details: "", count: "", done: false } : c.reqs[index];
   const isNew = index === null;
   el("sheet").innerHTML = `
     <h3>${isNew ? "تاجر جديد" : "تعديل التاجر"}</h3>
     <div class="field"><label>التاجر</label><input id="rMerchant" value="${esc(r.merchant)}" autocomplete="off"></div>
+    <div class="field"><label>رقم التاجر</label><input id="rPhone" class="num" value="${esc(r.phone)}" inputmode="tel" autocomplete="off"></div>
     <div class="field"><label>المنطقة</label><input id="rArea" value="${esc(r.area)}" autocomplete="off"></div>
     <div class="row2">
       <div class="field"><label>رقم العمارة</label><input id="rBuilding" value="${esc(r.building)}" inputmode="numeric" autocomplete="off"></div>
       <div class="field"><label>الدور (لو معروف)</label><input id="rFloor" value="${esc(r.floor)}" inputmode="numeric" autocomplete="off"></div>
     </div>
     <div class="field"><label>عدد الشقق المتاحة</label><input id="rCount" value="${esc(r.count)}" inputmode="numeric" autocomplete="off"></div>
+    <div class="field"><label>تفاصيل الشقة</label><textarea id="rDetails" placeholder="مثال: 3 غرف، 150 م، دور 3، استلام فوري">${esc(r.details)}</textarea></div>
     <div class="sheet-actions">
       <button class="btn ghost" id="cancelBtn">إلغاء</button>
       <button class="btn primary" id="saveBtn">حفظ</button>
@@ -448,9 +472,11 @@ function openReqSheet(c, index) {
     if (!merchant) { toast("اكتب اسم التاجر"); return; }
     const val = {
       merchant,
+      phone: el("rPhone").value.trim(),
       area: el("rArea").value.trim(),
       building: el("rBuilding").value.trim(),
       floor: el("rFloor").value.trim(),
+      details: el("rDetails").value.trim(),
       count: Number(el("rCount").value.trim()) || 0,
       done: r.done || false
     };
