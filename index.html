@@ -141,6 +141,9 @@
   .btn.danger { background: none; color: #a4453c; border: 1px solid #ecd6d3; }
   .sheet .del { margin-top: 10px; display: flex; }
 
+  .errbar { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: #a4453c; color: #fff; font-size: 13px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .errbar[hidden] { display: none; }
+  .errbar button { background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; }
   .toast { position: fixed; bottom: 18px; right: 50%; transform: translateX(50%); background: #24313d; color: #fff; font-size: 12.5px; padding: 9px 16px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
   .toast.show { opacity: .95; }
 
@@ -203,6 +206,10 @@
 <div class="sheet-wrap" id="sheetWrap">
   <div class="sheet" id="sheet"></div>
 </div>
+<div class="errbar" id="errBar" hidden>
+  <span>الحفظ مش راضي يتم. بياناتك موجودة على الجهاز.</span>
+  <button id="retrySave">جرّب تاني</button>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -250,9 +257,30 @@ async function loadRemote() {
   }
 }
 
+let saving = false, pendingSave = false;
+
+async function fetchServerState() {
+  const res = await fetch(DB_URL, { cache: "no-store" });
+  if (!res.ok) throw new Error("read " + res.status);
+  const j = await res.json();
+  return j && Array.isArray(j.clients) ? j : { clients: [] };
+}
+
+function mergeServer(server) {
+  const mine = new Set(state.clients.map(c => c.id));
+  (server.clients || []).forEach(sc => { if (sc && sc.id && !mine.has(sc.id)) state.clients.push(sc); });
+}
+
+function showErr(show) { el("errBar").hidden = !show; }
+
 async function saveRemote() {
+  if (saving) { pendingSave = true; return; }
+  saving = true;
   setSaveState("بيتم الحفظ...");
   try {
+    let server = null;
+    try { server = await fetchServerState(); } catch (_) {}
+    if (server) mergeServer(server);
     const res = await fetch(DB_URL, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -262,12 +290,16 @@ async function saveRemote() {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
     setSaveState("محفوظ");
     dirty = false;
-    return true;
+    showErr(false);
+    renderList(); renderDetail();
   } catch (e) {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
-    setSaveState("مش متصل — محفوظ على الجهاز");
-    toast("مش قادر أحفظ على السيرفر. التعديل محفوظ هنا، وجرب تاني.");
-    return false;
+    setSaveState("الحفظ فشل — البيانات على الجهاز");
+    showErr(true);
+    toast("الحفظ فشل. بياناتك هنا على الجهاز، دوس جرّب تاني.");
+  } finally {
+    saving = false;
+    if (pendingSave) { pendingSave = false; saveRemote(); }
   }
 }
 
@@ -407,6 +439,7 @@ function closeSheet() { el("sheetWrap").classList.remove("open"); el("sheet").in
 
 function openClientSheet(c) {
   const isNew = !c;
+  const clientId = c ? c.id : null;
   el("sheet").innerHTML = `
     <h3>${isNew ? "عميل جديد" : "تعديل العميل"}</h3>
     <div class="field"><label>الاسم</label><input id="fName" value="${esc(c ? c.name : "")}" autocomplete="off"></div>
@@ -431,20 +464,26 @@ function openClientSheet(c) {
       state.clients.unshift(nc);
       selectedId = nc.id;
     } else {
-      c.name = name; c.phone = phone; c.need = need;
+      const cur = getClient(clientId);
+      if (!cur) { toast("العميل ده اتغير من جهاز تاني. اقفل وافتحه تاني."); return; }
+      cur.name = name; cur.phone = phone; cur.need = need;
     }
     closeSheet(); renderList(); renderDetail(); scheduleSave();
     el("app").classList.add("detail");
   });
   if (!isNew) el("delBtn").addEventListener("click", () => {
-    if (!confirm(`تحذف ${c.name} وكل التجار بتوعه؟`)) return;
-    state.clients = state.clients.filter(x => x.id !== c.id);
-    if (selectedId === c.id) selectedId = state.clients[0] ? state.clients[0].id : null;
+    const cur = getClient(clientId);
+    if (!cur) { toast("العميل ده اتغير من جهاز تاني."); return; }
+    if (!confirm(`تحذف ${cur.name} وكل التجار بتوعه؟`)) return;
+    state.clients = state.clients.filter(x => x.id !== clientId);
+    if (selectedId === clientId) selectedId = state.clients[0] ? state.clients[0].id : null;
     closeSheet(); renderList(); renderDetail(); scheduleSave();
   });
 }
 
 function openReqSheet(c, index) {
+  const clientId = c.id;
+  const reqId = index === null ? null : (c.reqs[index] ? c.reqs[index].id : null);
   const r = index === null ? { merchant: "", phone: "", area: "", building: "", floor: "", details: "", count: "", done: false } : c.reqs[index];
   const isNew = index === null;
   el("sheet").innerHTML = `
@@ -480,13 +519,21 @@ function openReqSheet(c, index) {
       count: Number(el("rCount").value.trim()) || 0,
       done: r.done || false
     };
-    if (isNew) c.reqs.push({ id: uid(), ...val });
-    else Object.assign(c.reqs[index], val);
+    const cur = getClient(clientId);
+    if (!cur) { toast("العميل ده اتغير من جهاز تاني. اقفل وافتحه تاني."); return; }
+    if (isNew) cur.reqs.push({ id: uid(), ...val });
+    else {
+      const rr = cur.reqs.find(x => x.id === reqId);
+      if (!rr) { toast("التاجر ده اتغير. اقفل وافتحه تاني."); return; }
+      Object.assign(rr, val);
+    }
     closeSheet(); renderList(); renderDetail(); scheduleSave();
   });
   if (!isNew) el("delBtn").addEventListener("click", () => {
     if (!confirm("تحذف التاجر ده من العميل؟")) return;
-    c.reqs.splice(index, 1);
+    const cur = getClient(clientId);
+    if (!cur) return;
+    cur.reqs = cur.reqs.filter(x => x.id !== reqId);
     closeSheet(); renderList(); renderDetail(); scheduleSave();
   });
 }
@@ -495,6 +542,7 @@ function openReqSheet(c, index) {
 el("addClientBtn").addEventListener("click", () => openClientSheet(null));
 el("searchInput").addEventListener("input", e => { query = e.target.value; renderList(); });
 el("sheetWrap").addEventListener("click", e => { if (e.target === el("sheetWrap")) closeSheet(); });
+el("retrySave").addEventListener("click", () => { dirty = true; saveRemote(); });
 
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { if (el("sheetWrap").classList.contains("open")) closeSheet(); }
@@ -502,7 +550,7 @@ document.addEventListener("keydown", e => {
 
 /* refresh from other devices */
 async function refreshIfClean() {
-  if (dirty) return;
+  if (dirty || saving || el("sheetWrap").classList.contains("open")) return;
   await loadRemote();
   renderList(); renderDetail();
 }
