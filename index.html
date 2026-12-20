@@ -298,9 +298,15 @@ async function fetchServerState() {
   return normalize(j);
 }
 
+const deletedIds = new Set();
+
 function mergeServer(server) {
   const mine = new Set(state.clients.map(c => c.id));
-  (server.clients || []).forEach(sc => { if (sc && sc.id && !mine.has(sc.id)) state.clients.push(sc); });
+  (server.clients || []).forEach(sc => {
+    if (!sc || !sc.id) return;
+    if (mine.has(sc.id) || deletedIds.has(sc.id)) return;
+    state.clients.push(sc);
+  });
 }
 
 function showErr(show) { el("errBar").hidden = !show; }
@@ -510,6 +516,7 @@ function openClientSheet(c) {
     const cur = getClient(clientId);
     if (!cur) { toast("العميل ده اتغير من جهاز تاني."); return; }
     if (!confirm(`تحذف ${cur.name} وكل التجار بتوعه؟`)) return;
+    deletedIds.add(clientId);
     state.clients = state.clients.filter(x => x.id !== clientId);
     if (selectedId === clientId) selectedId = state.clients[0] ? state.clients[0].id : null;
     closeSheet(); renderList(); renderDetail(); scheduleSave();
