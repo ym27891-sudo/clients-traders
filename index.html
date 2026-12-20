@@ -316,11 +316,20 @@ function agoText(d) {
 const isCold = c => { const d = daysSince(c.lastContact); return d == null || d >= COLD_DAYS; };
 
 const OUTCOMES = [
-  { key: "none", label: "لسه ما جبتلوش حاجة", tail: " ولسه ما جبتلوش حاجة" },
-  { key: "shown", label: "جبتله شقق والدنيا ما ظبطتش", tail: " من آخر مرة، جبتله شقق والدنيا ما ظبطتش" },
-  { key: "looking", label: "لسه بيشوف", tail: "، لسه بيشوف" },
-  { key: "done", label: "خلصنا مع بعض", tail: "، خلصنا مع بعض" }
+  { key: "none", label: "لسه ما جبتلوش حاجة" },
+  { key: "shown", label: "جبتله شقق والدنيا ما ظبطتش" },
+  { key: "looking", label: "لسه بيشوف" },
+  { key: "done", label: "خلصنا مع بعض" }
 ];
+
+function outcomeTail(key, old) {
+  const mid = old ? " من آخر مرة، " : "، ";
+  if (key === "none") return " ولسه ما جبتلوش حاجة";
+  if (key === "shown") return mid + "جبتله شقق والدنيا ما ظبطتش";
+  if (key === "looking") return mid + "لسه بيشوف";
+  if (key === "done") return mid + "خلصنا مع بعض";
+  return "";
+}
 
 function contactLine(c) {
   const d = daysSince(c.lastContact);
@@ -332,7 +341,7 @@ function contactLine(c) {
   else if (d <= 10) ago = `بقالك ${d} أيام`;
   else ago = `بقالك ${d} يوم`;
   const o = OUTCOMES.find(x => x.key === c.outcome);
-  const text = o ? ago + o.tail : ago + "، لسه ما حددتش";
+  const text = o ? ago + outcomeTail(o.key, d != null && d >= 2) : ago + "، لسه ما حددتش";
   return { text, cold: d == null || d >= COLD_DAYS };
 }
 
