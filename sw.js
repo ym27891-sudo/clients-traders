@@ -1,5 +1,5 @@
-const CACHE = "clients-shell-v1";
-const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
+const CACHE = "clients-shell-v2";
+const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon.svg", "cairo-arabic.woff2", "cairo-latin.woff2"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
