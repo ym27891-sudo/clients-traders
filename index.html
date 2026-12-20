@@ -60,6 +60,13 @@
   .pf-chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .pf-chips button { border: 1px solid var(--line); background: #fff; color: var(--ink2); border-radius: 999px; padding: 5px 10px; font-size: 11.5px; cursor: pointer; }
   .pf-chips button.active { background: var(--accent-soft); border-color: #cfdae4; color: var(--accent); font-weight: 600; }
+  .cr-ago { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  .cr-ago.cold { color: #a4453c; font-weight: 600; }
+  .dh-contact { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .dh-contact .ago { font-size: 12.5px; color: var(--muted); }
+  .dh-contact .ago.cold { color: #a4453c; font-weight: 600; }
+  .stamp-btn { border: 1px solid #cfdae4; background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .stamp-btn:active { background: #e3ebf1; }
   .cr-price { font-size: 12px; color: var(--ink2); margin-top: 5px; }
   .cr-price b { font-weight: 600; color: var(--accent); }
   .dh-price { font-size: 13px; color: var(--ink2); margin-top: 6px; }
@@ -217,6 +224,7 @@
           <button class="pf-clear" id="priceClear" aria-label="مسح فلتر السعر">×</button>
         </div>
         <div class="pf-chips" id="pfChips">
+          <button id="followChip">محتاج متابعة</button>
           <button data-from="" data-to="1">تحت 1</button>
           <button data-from="1" data-to="1.5">1–1.5</button>
           <button data-from="1.5" data-to="2">1.5–2</button>
@@ -250,6 +258,7 @@ let state = { clients: [] };
 let selectedId = null;
 let query = "";
 let priceFrom = null, priceTo = null;
+let followOnly = false;
 let dirty = false;
 let saveTimer = null;
 let lastLoaded = 0;
@@ -262,6 +271,35 @@ const backIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const isReady = c => (c.reqs || []).some(r => r.done);
+
+const COLD_DAYS = 7;
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function daysSince(str) {
+  if (!str) return null;
+  const p = String(str).split("-").map(Number);
+  if (p.length !== 3 || !p[0]) return null;
+  const then = new Date(p[0], p[1] - 1, p[2]);
+  if (isNaN(then.getTime())) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((today - then) / 86400000));
+}
+
+function agoText(d) {
+  if (d == null) return "مفيش تاريخ تواصل مسجل";
+  if (d === 0) return "اتكلمت النهاردة";
+  if (d === 1) return "امبارح";
+  if (d === 2) return "بقالك يومين ما كلمتوش";
+  if (d <= 10) return `بقالك ${d} أيام ما كلمتوش`;
+  return `بقالك ${d} يوم ما كلمتوش`;
+}
+
+const isCold = c => { const d = daysSince(c.lastContact); return d == null || d >= COLD_DAYS; };
 
 function parsePrice(v) {
   if (v == null) return null;
@@ -414,6 +452,7 @@ function visibleClients() {
   const q = query.trim();
   const qq = q.replace(/\s/g, "");
   return state.clients.filter(c => {
+    if (followOnly && !isCold(c)) return false;
     if (q && !((c.name || "").includes(q) || (c.phone || "").replace(/\s/g, "").includes(qq))) return false;
     if (priceFrom == null && priceTo == null) return true;
     const p = Number(c.price);
@@ -434,7 +473,8 @@ function renderList() {
       </div>
       <div class="cr-phone num">${esc(c.phone)}</div>
       ${c.price ? `<div class="cr-price">السعر: <b>${fmtPrice(c.price)}</b></div>` : ""}
-      <div class="cr-avail ${availCount(c) ? "" : "none"}">${availCount(c) ? availCount(c) + " شقة متاحة" : "مفيش شقة متاحة لسه"}</div>
+      ${(() => { const d = daysSince(c.lastContact); return `<div class="cr-ago ${(d == null || d >= COLD_DAYS) ? "cold" : ""}">${agoText(d)}</div>`; })()}
+      <div class="cr-avail ${availCount(c) ? "" : "none"}">${(c.reqs || []).length ? (availCount(c) ? availCount(c) + " شقة متاحة" : "مفيش شقة متاحة") : "مفيش طلب متسجل"}</div>
       <div class="cr-need">${esc(c.need)}</div>
     </button>`).join("") : `<div class="empty" style="margin:16px 6px"><b>${(query.trim() || priceFrom != null || priceTo != null) ? "مفيش عملاء بالفلتر ده" : "مفيش عملاء"}</b>${(query.trim() || priceFrom != null || priceTo != null) ? "جرّب رينج تاني أو امسح الفلتر" : "اضغط + لإضافة أول عميل"}</div>`;
 
@@ -446,8 +486,9 @@ function renderList() {
     }));
 
   const waiting = state.clients.filter(c => !isReady(c)).length;
+  applyFollowChip();
   const shown = list.length;
-  const filtering = query.trim() || priceFrom != null || priceTo != null;
+  const filtering = query.trim() || priceFrom != null || priceTo != null || followOnly;
   el("listFoot").textContent = filtering
     ? `${shown} من ${state.clients.length} عميل`
     : `${state.clients.length} عملاء · ${waiting} مستنيين`;
@@ -492,6 +533,7 @@ function renderDetail() {
         <div class="dh-top"><h2>${esc(c.name)}</h2>${chip(c)}</div>
         <div class="dh-phone">${phoneIcon}<a href="tel:${esc((c.phone || "").replace(/\s/g, ""))}" class="num">${esc(c.phone)}</a></div>
         ${c.price ? `<div class="dh-price">السعر اللي قايله: <b>${fmtPrice(c.price)}</b></div>` : `<div class="dh-price dim">مفيش سعر متسجل</div>`}
+        ${(() => { const d = daysSince(c.lastContact); return `<div class="dh-contact"><span class="ago ${(d == null || d >= COLD_DAYS) ? "cold" : ""}">${agoText(d)}</span><button class="stamp-btn" id="stampBtn">اتواصلت النهاردة</button></div>`; })()}
         <button class="dh-edit" id="editClientBtn">تعديل بيانات العميل</button>
       </div>
       <div class="dh-avail">
@@ -516,6 +558,14 @@ function renderDetail() {
     <button class="add-req" id="addReqBtn">+ إضافة تاجر للعميل</button>`;
 
   const back = el("backBtn"); if (back) back.addEventListener("click", () => el("app").classList.remove("detail"));
+  const stamp = el("stampBtn");
+  if (stamp) stamp.addEventListener("click", () => {
+    const cur = getClient(c.id);
+    if (!cur) { toast("العميل ده اتغير. اقفل وافتحه تاني."); return; }
+    cur.lastContact = todayStr();
+    renderList(); renderDetail(); scheduleSave();
+    toast("اتسجل إنك كلمته النهاردة");
+  });
   el("editClientBtn").addEventListener("click", () => openClientSheet(c));
   el("addReqBtn").addEventListener("click", () => openReqSheet(c, null));
 
@@ -563,7 +613,8 @@ function openClientSheet(c) {
     const price = parsePrice(el("fPrice").value);
     if (!name) { toast("اكتب اسم العميل"); return; }
     if (isNew) {
-      const nc = { id: uid(), name, phone, need, price, reqs: [] };
+      const today = todayStr();
+      const nc = { id: uid(), name, phone, need, price, addedAt: today, lastContact: today, reqs: [] };
       state.clients.unshift(nc);
       selectedId = nc.id;
     } else {
@@ -650,7 +701,7 @@ el("searchInput").addEventListener("input", e => { query = e.target.value; rende
 function applyPriceFilter() {
   priceFrom = parsePrice(el("priceFrom").value);
   priceTo = parsePrice(el("priceTo").value);
-  el("pfChips").querySelectorAll("button").forEach(b => {
+  el("pfChips").querySelectorAll("button[data-from]").forEach(b => {
     const bf = b.dataset.from === "" ? null : parsePrice(b.dataset.from);
     const bt = b.dataset.to === "" ? null : parsePrice(b.dataset.to);
     b.classList.toggle("active", bf === priceFrom && bt === priceTo && (bf != null || bt != null));
@@ -659,6 +710,12 @@ function applyPriceFilter() {
 }
 el("priceFrom").addEventListener("input", applyPriceFilter);
 el("priceTo").addEventListener("input", applyPriceFilter);
+function applyFollowChip() {
+  el("followChip").classList.toggle("active", followOnly);
+  const n = state.clients.filter(isCold).length;
+  el("followChip").textContent = "محتاج متابعة (" + n + ")";
+}
+el("followChip").addEventListener("click", () => { followOnly = !followOnly; applyFollowChip(); renderList(); });
 el("priceClear").addEventListener("click", () => {
   el("priceFrom").value = ""; el("priceTo").value = ""; applyPriceFilter();
 });
